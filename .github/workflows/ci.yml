@@ -82,7 +82,7 @@ jobs:
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
           subject: "🚀 JotJoy Build Success: APK Ready for Download"
-          to: ${{ secrets.MAIL_TO }}
+          to: ${{ secrets.SMTP_RECIPIENT }}
           from: "JotJoy CI/CD <${{ secrets.MAIL_USERNAME }}>"
           body: |
             Hi!
