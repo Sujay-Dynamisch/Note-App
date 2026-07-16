@@ -55,7 +55,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
 // Custom Bottom Tab Bar Floating Button Component
-const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
+const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors: _descriptors, navigation }) => {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -73,7 +73,7 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigat
       damping: 18,
       stiffness: 90,
     });
-  }, [isReminderOpen]);
+  }, [isReminderOpen, progress]);
 
   const xCenter1 = barWidth / 2 - 42;
   const xCenter2 = barWidth / 2 - 28;

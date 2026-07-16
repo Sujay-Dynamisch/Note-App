@@ -37,7 +37,7 @@ const Favourites: React.FC = () => {
 
   const { notes, loadNotes, toggleFavorite } = useNoteStore();
 
-  useEffect(() => { loadNotes(); }, []);
+  useEffect(() => { loadNotes(); }, [loadNotes]);
 
   const favoriteNotes = notes.filter(n => n.favorite && !n.trash && !n.archived);
 

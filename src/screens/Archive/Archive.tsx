@@ -29,7 +29,7 @@ const Archive: React.FC = () => {
 
   const { archivedNotes, loadNotes, archiveNote } = useNoteStore();
 
-  useEffect(() => { loadNotes(); }, []);
+  useEffect(() => { loadNotes(); }, [loadNotes]);
 
   const bg = isDark ? '#090D16' : '#FFFFF0';
   const cardBg = isDark ? '#121824' : '#FFFFFF';

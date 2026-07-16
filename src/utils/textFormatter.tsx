@@ -18,12 +18,9 @@ export const renderRichText = (text: string, options: RenderRichTextOptions = {}
     const isBullet = line.startsWith('• ');
     const isNumbered = /^\d+\.\s/.test(line);
     let displayLine = line;
-    let bulletPrefix = '';
     let numPrefix = '';
-
     if (isBullet) {
       displayLine = line.substring(2);
-      bulletPrefix = '• ';
     } else if (isNumbered) {
       const match = line.match(/^(\d+\.\s)/);
       if (match) {

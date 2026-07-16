@@ -70,7 +70,7 @@ const Home: React.FC = () => {
   useEffect(() => {
     loadNotes();
     loadLabels();
-  }, []);
+  }, [loadNotes, loadLabels]);
 
   useEffect(() => {
     if (labelIdParam !== undefined) {

@@ -25,7 +25,7 @@ const Trash: React.FC = () => {
 
   const { trashedNotes, loadNotes, restoreNote, deleteNotePermanently } = useNoteStore();
 
-  useEffect(() => { loadNotes(); }, []);
+  useEffect(() => { loadNotes(); }, [loadNotes]);
 
   const bg = isDark ? '#090D16' : '#FFFFF0';
   const cardBg = isDark ? '#121824' : '#FFFFFF';

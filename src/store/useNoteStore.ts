@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Note, NoteWithDetails, Label, ChecklistItem } from '../models/Note';
+import { Note, NoteWithDetails, ChecklistItem } from '../models/Note';
 import { NoteRepository } from '../repositories/NoteRepository';
 
 interface NoteState {

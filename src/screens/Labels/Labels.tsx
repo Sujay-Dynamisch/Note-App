@@ -33,7 +33,7 @@ const Labels: React.FC = () => {
   useEffect(() => {
     loadLabels();
     loadNotes();
-  }, []);
+  }, [loadLabels, loadNotes]);
 
 
 

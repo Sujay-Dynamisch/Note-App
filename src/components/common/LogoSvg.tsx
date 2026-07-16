@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -44,7 +43,7 @@ export const LogoSvg: React.FC<LogoSvgProps> = ({ size = 200, animate = true }) 
       // 3. Master path trace sequence
       progress.value = withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) });
     }
-  }, [animate]);
+  }, [animate, containerOpacity, containerRotate, containerScale, containerTranslateY, progress]);
 
   const containerStyle = useAnimatedStyle(() => {
     return {
@@ -940,7 +939,7 @@ const AnimatedPathCascader: React.FC<AnimatedPathCascaderProps> = ({
   transform,
   index,
   total,
-  masterProgress,
+  _masterProgress,
   animate,
 }) => {
   const pathOpacity = useSharedValue(animate ? 0 : 1);
@@ -955,7 +954,7 @@ const AnimatedPathCascader: React.FC<AnimatedPathCascaderProps> = ({
         withTiming(1, { duration: 350, easing: Easing.out(Easing.ease) })
       );
     }
-  }, [animate, index, total]);
+  }, [animate, index, total, pathOpacity]);
 
   const animatedStyle = useAnimatedStyle(() => {
     return {

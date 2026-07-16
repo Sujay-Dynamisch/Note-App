@@ -108,7 +108,7 @@ const CreateNote: React.FC = () => {
     return () => {
       Voice.destroy().then(Voice.removeAllListeners);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Runtime Android Permission Helper
   const checkAndroidPermission = async (
@@ -321,7 +321,7 @@ const CreateNote: React.FC = () => {
   }, [noteId, notes, isEditing]);
 
   // Capture history state for Undo/Redo
-  const pushToHistory = (newTitle: string, newContent: string, newChecklist: ChecklistItem[]) => {
+  const pushToHistory = (_newTitle: string, _newContent: string, _newChecklist: ChecklistItem[]) => {
     if (!isLoaded.current) return;
     setUndoStack(prev => [...prev, { title, content, checklist }]);
     setRedoStack([]); // Clear redo stack on new action
@@ -427,7 +427,6 @@ const CreateNote: React.FC = () => {
   };
 
   // handlePickCoverImage now redirected to real gallery picker
-  const handlePickCoverImage = () => handlePickCoverImageWithPermission();
 
   return (
     <KeyboardAvoidingView

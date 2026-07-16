@@ -81,13 +81,13 @@ export const createTables = async (db: DB) => {
     `ALTER TABLE reminders ADD COLUMN snoozeMinutes INTEGER DEFAULT 10;`,
   ];
   for (const sql of migrateReminders) {
-    try { await db.execute(sql); } catch (_) { /* column already exists */ }
+    try { await db.execute(sql); } catch { /* column already exists */ }
   }
 
   // Migrate notes table — add fontFamily column if missing
   try {
     await db.execute(`ALTER TABLE notes ADD COLUMN fontFamily TEXT;`);
-  } catch (_) { /* column already exists */ }
+  } catch { /* column already exists */ }
 
   // Populate default labels if empty
   const results = await db.execute('SELECT COUNT(*) as count FROM labels;');
@@ -102,5 +102,5 @@ export const createTables = async (db: DB) => {
   // Cleanup any old dummy notes if they exist
   try {
     await db.execute("DELETE FROM notes WHERE id LIKE 'dummy_note_%';");
-  } catch (_) {}
+  } catch {}
 };

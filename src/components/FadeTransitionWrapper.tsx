@@ -18,7 +18,7 @@ export const FadeTransitionWrapper: React.FC<Props> = ({ children, style }) => {
 
   useEffect(() => {
     opacity.value = withTiming(isFocused ? 1 : 0, { duration: 350 });
-  }, [isFocused]);
+  }, [isFocused, opacity]);
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
