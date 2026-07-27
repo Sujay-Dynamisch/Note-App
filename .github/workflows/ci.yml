@@ -75,10 +75,12 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Send Email with Build Status & APK
-        uses: dawidd6/action-send-mail@v3
+        if: ${{ secrets.MAIL_USERNAME != '' && secrets.MAIL_PASSWORD != '' }}
+        uses: dawidd6/action-send-mail@v4
         with:
           server_address: smtp.gmail.com
           server_port: 465
+          secure: true
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
           subject: "🚀 JotJoy Build Success: APK Ready for Download"
