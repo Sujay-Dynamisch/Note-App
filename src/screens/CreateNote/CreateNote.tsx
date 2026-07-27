@@ -124,7 +124,7 @@ const CreateNote: React.FC = () => {
         Voice.destroy().then(() => Voice.removeAllListeners()).catch(() => {
           Voice.removeAllListeners();
         });
-      } catch (err) {
+      } catch {
         // ignore
       }
     };
@@ -245,22 +245,6 @@ const CreateNote: React.FC = () => {
     setContent(prev => prev + (prev.endsWith('\n') || prev === '' ? '• ' : '\n• '));
   };
 
-  // Direct Checklist Adding Helper
-  const handleAddChecklistDirect = () => {
-    Alert.prompt('New Checklist Task', 'Enter task text:', (text) => {
-      if (text && text.trim().length > 0) {
-        pushToHistory(title, content, checklist);
-        const newItem: ChecklistItem = {
-          id: Math.random().toString(36).substring(2, 11),
-          noteId: noteId || '',
-          text: text.trim(),
-          completed: false,
-        };
-        setChecklist(prev => [...prev, newItem]);
-      }
-    });
-  };
-
   // Rich AI Templates Helper
   const handleAIHelp = () => {
     Alert.alert('AI Structured Templates', 'Inject template format into note content:', [
@@ -315,7 +299,7 @@ const CreateNote: React.FC = () => {
       try {
         await Voice.stop();
         await Voice.destroy();
-      } catch (e) {
+      } catch {
         // Ignore cleanup errors
       }
 
@@ -729,9 +713,6 @@ const CreateNote: React.FC = () => {
         <TouchableOpacity className="px-3 py-1.5" onPress={handleInsertList}>
           <Icon name="format-list-bulleted" size={24} color={isDark ? '#94A3B8' : '#64748B'} />
         </TouchableOpacity>
-        {/* <TouchableOpacity className="px-3 py-1.5" onPress={handleAddChecklistDirect}>
-          <Icon name="checkbox-marked-outline" size={24} color={checklist.length > 0 ? '#FB923C' : (isDark ? '#94A3B8' : '#64748B')} />
-        </TouchableOpacity> */}
         <TouchableOpacity className="px-3 py-1.5" onPress={handleAIHelp}>
           <Icon name="creation" size={24} color={isDark ? '#94A3B8' : '#64748B'} />
         </TouchableOpacity>

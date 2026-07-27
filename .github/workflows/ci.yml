@@ -75,7 +75,10 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Send Email with Build Status & APK
-        if: ${{ secrets.MAIL_USERNAME != '' && secrets.MAIL_PASSWORD != '' }}
+        if: ${{ env.MAIL_USERNAME != '' && env.MAIL_PASSWORD != '' }}
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
         uses: dawidd6/action-send-mail@v4
         with:
           server_address: smtp.gmail.com
