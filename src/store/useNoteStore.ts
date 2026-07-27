@@ -16,6 +16,9 @@ interface NoteState {
   restoreNote: (id: string) => Promise<void>;
   archiveNote: (id: string, archive: boolean) => Promise<void>;
   deleteNotePermanently: (id: string) => Promise<void>;
+  deleteMultipleNotesPermanently: (ids: string[]) => Promise<void>;
+  restoreMultipleNotes: (ids: string[]) => Promise<void>;
+  emptyTrash: () => Promise<void>;
   togglePin: (id: string) => Promise<void>;
   toggleFavorite: (id: string) => Promise<void>;
   setSearchQuery: (query: string) => void;
@@ -33,6 +36,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   loadNotes: async () => {
     set({ isLoading: true });
     try {
+      await NoteRepository.purgeOldTrashedNotes(30);
       const active = await NoteRepository.getNotes({ archived: false, trash: false });
       const archived = await NoteRepository.getNotes({ archived: true, trash: false });
       const trashed = await NoteRepository.getNotes({ archived: false, trash: true });
@@ -94,9 +98,48 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   deleteNotePermanently: async (id) => {
     try {
       await NoteRepository.deleteNote(id);
+      set(state => ({
+        trashedNotes: state.trashedNotes.filter(n => n.id !== id),
+        notes: state.notes.filter(n => n.id !== id),
+        archivedNotes: state.archivedNotes.filter(n => n.id !== id),
+      }));
       await get().loadNotes();
     } catch (error) {
       console.error('Failed to permanently delete note', error);
+    }
+  },
+
+  deleteMultipleNotesPermanently: async (ids: string[]) => {
+    try {
+      await NoteRepository.deleteMultipleNotes(ids);
+      const idSet = new Set(ids);
+      set(state => ({
+        trashedNotes: state.trashedNotes.filter(n => !idSet.has(n.id)),
+        notes: state.notes.filter(n => !idSet.has(n.id)),
+        archivedNotes: state.archivedNotes.filter(n => !idSet.has(n.id)),
+      }));
+      await get().loadNotes();
+    } catch (error) {
+      console.error('Failed to delete multiple notes', error);
+    }
+  },
+
+  restoreMultipleNotes: async (ids: string[]) => {
+    try {
+      await NoteRepository.restoreMultipleNotes(ids);
+      await get().loadNotes();
+    } catch (error) {
+      console.error('Failed to restore multiple notes', error);
+    }
+  },
+
+  emptyTrash: async () => {
+    try {
+      await NoteRepository.emptyTrash();
+      set({ trashedNotes: [] });
+      await get().loadNotes();
+    } catch (error) {
+      console.error('Failed to empty trash', error);
     }
   },
 

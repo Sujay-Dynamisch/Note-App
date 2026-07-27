@@ -13,11 +13,12 @@ import {
   Platform,
   KeyboardAvoidingView,
   DeviceEventEmitter,
+  RefreshControl,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useReminderStore } from '../../store/useReminderStore';
 import { useNoteStore } from '../../store/useNoteStore';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useColorScheme } from 'nativewind';
@@ -46,6 +47,21 @@ const ReminderScreen: React.FC = () => {
   const { reminders, loadReminders, addReminder, toggleReminderComplete, deleteReminder } =
     useReminderStore();
   const { notes, loadNotes } = useNoteStore();
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadReminders();
+      loadNotes();
+    }, [loadReminders, loadNotes])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadReminders(), loadNotes()]);
+    setRefreshing(false);
+  };
 
   // ── calendar stripe ──
   const [selectedDateStr, setSelectedDateStr] = useState('');
@@ -286,7 +302,17 @@ const ReminderScreen: React.FC = () => {
         </View>
 
         {/* ── Reminder List ── */}
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#EA580C']}
+              tintColor={isDark ? '#FB923C' : '#EA580C'}
+            />
+          }
+        >
           {filteredReminders.length === 0 ? (
             <View style={s.emptyBox}>
               <LottieView
@@ -353,10 +379,10 @@ const ReminderScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 50 }}>
                   {/* ── Note Picker ── */}
                   <Text style={[s.sectionLabel, { color: subText }]}>ATTACH TO NOTE</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 4 }}>
                     {notes.map(note => (
                       <TouchableOpacity
                         key={note.id}

@@ -9,12 +9,14 @@ import {
   Image,
   ImageBackground,
   StyleSheet,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { useNoteStore } from '../../store/useNoteStore';
 import { useLabelStore } from '../../store/useLabelStore';
 import { NoteWithDetails } from '../../models/Note';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList, TabParamList } from '../../navigation/AppNavigator';
@@ -46,6 +48,7 @@ const Home: React.FC = () => {
     setSearchQuery,
     loadNotes,
     togglePin,
+    deleteNotePermanently,
   } = useNoteStore();
 
   const { labels, loadLabels } = useLabelStore();
@@ -65,6 +68,21 @@ const Home: React.FC = () => {
     } else {
       return 'Good Night';
     }
+  };
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadNotes();
+      loadLabels();
+    }, [loadNotes, loadLabels])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadNotes(), loadLabels()]);
+    setRefreshing(false);
   };
 
   useEffect(() => {
@@ -161,13 +179,30 @@ const Home: React.FC = () => {
             {note.title || 'Untitled'}
           </Text>
           {!note.trash && (
-            <TouchableOpacity onPress={() => togglePin(note.id)} hitSlop={8}>
-              <Icon
-                name={note.pinned ? 'pin' : 'pin-outline'}
-                size={18}
-                color={note.pinned ? (hasImage ? '#FFFFFF' : theme.accent) : (hasImage ? 'rgba(255,255,255,0.6)' : (isDark ? '#64748B' : '#94A3B8'))}
-              />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <TouchableOpacity onPress={() => togglePin(note.id)} hitSlop={8}>
+                <Icon
+                  name={note.pinned ? 'pin' : 'pin-outline'}
+                  size={18}
+                  color={note.pinned ? (hasImage ? '#FFFFFF' : theme.accent) : (hasImage ? 'rgba(255,255,255,0.6)' : (isDark ? '#64748B' : '#94A3B8'))}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert('Permanently Delete', `Are you sure you want to permanently delete "${note.title || 'Untitled'}"? This cannot be undone.`, [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => deleteNotePermanently(note.id) },
+                  ]);
+                }}
+                hitSlop={8}
+              >
+                <Icon
+                  name="trash-can-outline"
+                  size={18}
+                  color={hasImage ? 'rgba(255,255,255,0.7)' : (isDark ? '#64748B' : '#94A3B8')}
+                />
+              </TouchableOpacity>
+            </View>
           )}
         </View>
 
@@ -289,8 +324,8 @@ const Home: React.FC = () => {
 
   return (
     <FadeTransitionWrapper style={{ flex: 1 }}>
-      <ScrollView className="flex-1 bg-[#FFFFF0] dark:bg-[#090D16]" contentContainerStyle={{ paddingBottom: 100 }}>
-      {/* Header Panel */}
+      <View className="flex-1 bg-[#FFFFF0] dark:bg-[#090D16]">
+        {/* Header Panel */}
       <View className="flex-row items-center justify-between px-4 pt-[50px] pb-[15px]">
         {isSearching ? (
           <>
@@ -340,38 +375,52 @@ const Home: React.FC = () => {
         <Text className="text-slate-500 dark:text-[#94A3B8] text-sm font-poppins mt-1">What's on your mind today?</Text>
       </View>
 
-      {/* Labels Horizontal Slider */}
-      <View className="my-2.5">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
-          <TouchableOpacity
-            className={`px-3.5 py-2 rounded-full mr-2 border ${
-              selectedLabel === null
-                ? (isDark ? 'bg-[#7C2D12] border-[#EA580C]' : 'bg-[#EA580C] border-[#EA580C]')
-                : (isDark ? 'bg-[#1E293B] border-transparent' : 'bg-slate-200/50 border-transparent')
-            }`}
-            onPress={() => setSelectedLabel(null)}
-          >
-            <Text className={`text-[13px] font-semibold ${selectedLabel === null ? 'text-white' : (isDark ? 'text-[#94A3B8]' : 'text-[#64748B]')}`}>
-              All
-            </Text>
-          </TouchableOpacity>
-          {labels.map((l) => (
+        {/* Labels Horizontal Slider */}
+        <View className="my-2.5">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
             <TouchableOpacity
-              key={l.id}
               className={`px-3.5 py-2 rounded-full mr-2 border ${
-                selectedLabel === l.id
+                selectedLabel === null
                   ? (isDark ? 'bg-[#7C2D12] border-[#EA580C]' : 'bg-[#EA580C] border-[#EA580C]')
                   : (isDark ? 'bg-[#1E293B] border-transparent' : 'bg-slate-200/50 border-transparent')
               }`}
-              onPress={() => setSelectedLabel(l.id)}
+              onPress={() => setSelectedLabel(null)}
             >
-              <Text className={`text-[13px] font-semibold ${selectedLabel === l.id ? 'text-white' : (isDark ? 'text-[#94A3B8]' : 'text-[#64748B]')}`}>
-                {l.name}
+              <Text className={`text-[13px] font-semibold ${selectedLabel === null ? 'text-white' : (isDark ? 'text-[#94A3B8]' : 'text-[#64748B]')}`}>
+                All
               </Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+            {labels.map((l) => (
+              <TouchableOpacity
+                key={l.id}
+                className={`px-3.5 py-2 rounded-full mr-2 border ${
+                  selectedLabel === l.id
+                    ? (isDark ? 'bg-[#7C2D12] border-[#EA580C]' : 'bg-[#EA580C] border-[#EA580C]')
+                    : (isDark ? 'bg-[#1E293B] border-transparent' : 'bg-slate-200/50 border-transparent')
+                }`}
+                onPress={() => setSelectedLabel(l.id)}
+              >
+                <Text className={`text-[13px] font-semibold ${selectedLabel === l.id ? 'text-white' : (isDark ? 'text-[#94A3B8]' : 'text-[#64748B]')}`}>
+                  {l.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Scrollable Notes List */}
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: 100 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#EA580C']}
+              tintColor={isDark ? '#FB923C' : '#EA580C'}
+            />
+          }
+        >
 
       {/* Pinned Notes Section */}
       {pinnedNotes.length > 0 && (
@@ -440,6 +489,7 @@ const Home: React.FC = () => {
         )}
       </View>
       </ScrollView>
+      </View>
     </FadeTransitionWrapper>
   );
 };

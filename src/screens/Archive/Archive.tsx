@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,9 +6,10 @@ import {
   TouchableOpacity,
   Alert,
   StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useNoteStore } from '../../store/useNoteStore';
@@ -28,6 +29,20 @@ const Archive: React.FC = () => {
   const isDark = themeMode === 'dark' || (themeMode === 'system' && colorScheme === 'dark');
 
   const { archivedNotes, loadNotes, archiveNote } = useNoteStore();
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadNotes();
+    }, [loadNotes])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadNotes();
+    setRefreshing(false);
+  };
 
   useEffect(() => { loadNotes(); }, [loadNotes]);
 
@@ -57,7 +72,17 @@ const Archive: React.FC = () => {
           <View style={{ width: 32 }} />
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, paddingTop: 8 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, paddingTop: 8 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#EA580C']}
+              tintColor={isDark ? '#FB923C' : '#EA580C'}
+            />
+          }
+        >
           {archivedNotes.length === 0 ? (
             <View style={styles.emptyContainer}>
               <LottieView

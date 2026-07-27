@@ -7,8 +7,9 @@ import {
   TouchableOpacity,
   Share,
   Alert,
+  RefreshControl,
 } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNoteStore } from '../../store/useNoteStore';
@@ -27,8 +28,21 @@ const NoteDetails: React.FC = () => {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const { notes, updateNote, trashNote, toggleFavorite } = useNoteStore();
+  const { notes, loadNotes, updateNote, deleteNotePermanently, toggleFavorite } = useNoteStore();
   const [note, setNote] = useState<NoteWithDetails | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadNotes();
+    }, [loadNotes])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadNotes();
+    setRefreshing(false);
+  };
 
   useEffect(() => {
     const found = notes.find(n => n.id === noteId);
@@ -66,13 +80,13 @@ const NoteDetails: React.FC = () => {
   };
 
   const handleTrash = () => {
-    Alert.alert('Move to Trash', 'Are you sure you want to trash this note?', [
+    Alert.alert('Permanently Delete', 'Are you sure you want to permanently delete this note? This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Trash',
+        text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await trashNote(note.id);
+          await deleteNotePermanently(note.id);
           navigation.goBack();
         },
       },
@@ -93,7 +107,18 @@ const NoteDetails: React.FC = () => {
 
   return (
     <View className="flex-1 bg-[#FFFFF0] dark:bg-[#090D16]">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 120 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#EA580C']}
+            tintColor={isDark ? '#FB923C' : '#EA580C'}
+          />
+        }
+      >
         {/* Cover Photo Backdrop */}
         {note.imageUri ? (
           <View className="w-full h-[250px] relative">
