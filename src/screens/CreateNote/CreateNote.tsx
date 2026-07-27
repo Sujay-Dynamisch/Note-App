@@ -55,7 +55,7 @@ const CreateNote: React.FC = () => {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const { notes, addNote, updateNote } = useNoteStore();
+  const { notes, addNote, updateNote, deleteNotePermanently } = useNoteStore();
   const { labels, addLabel } = useLabelStore();
 
   const isEditing = !!noteId;
@@ -76,8 +76,9 @@ const CreateNote: React.FC = () => {
   // Track if initial load is complete
   const isLoaded = useRef(false);
 
-  // Recording animation state
+  // Recording animation & speech state
   const [isRecording, setIsRecording] = useState(false);
+  const [speechPartialText, setSpeechPartialText] = useState('');
 
   // Cursor Selection State
   const [selection, setSelection] = useState({ start: 0, end: 0 });
@@ -91,22 +92,41 @@ const CreateNote: React.FC = () => {
 
   // Voice recognition setup
   useEffect(() => {
+    Voice.onSpeechStart = () => {
+      setIsRecording(true);
+    };
     Voice.onSpeechResults = (e: any) => {
       if (e.value && e.value.length > 0) {
         const transcript = e.value[0];
         pushToHistory(title, content, checklist);
         setContent(prev => prev + (prev.endsWith(' ') || prev === '' ? '' : ' ') + transcript);
+        setSpeechPartialText('');
+      }
+    };
+    Voice.onSpeechPartialResults = (e: any) => {
+      if (e.value && e.value.length > 0) {
+        setSpeechPartialText(e.value[0]);
       }
     };
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
+      setSpeechPartialText('');
     };
     Voice.onSpeechError = (e: any) => {
       setIsRecording(false);
+      setSpeechPartialText('');
       console.warn('Voice error:', e);
+      const errMsg = e.error?.message || 'Speech recognition failed. Please ensure speech service is enabled.';
+      Alert.alert('Voice Recognition', errMsg);
     };
     return () => {
-      Voice.destroy().then(Voice.removeAllListeners);
+      try {
+        Voice.destroy().then(() => Voice.removeAllListeners()).catch(() => {
+          Voice.removeAllListeners();
+        });
+      } catch (err) {
+        // ignore
+      }
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -291,33 +311,44 @@ const CreateNote: React.FC = () => {
     }
 
     try {
+      // Ensure any previous speech session is stopped/destroyed before starting a new one
+      try {
+        await Voice.stop();
+        await Voice.destroy();
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+
       setIsRecording(true);
       await Voice.start('en-US');
-    } catch (err) {
+    } catch (err: any) {
       setIsRecording(false);
       console.warn('Voice start error:', err);
-      Alert.alert('Voice Error', 'Unable to start speech recognition. Please try again.');
+      Alert.alert(
+        'Voice Error',
+        err?.message || 'Unable to start speech recognition. Please ensure Google Speech Recognition service is enabled on your device.'
+      );
     }
   };
 
   // Obsolete local renderMarkdownPreview helper replaced by global renderRichText
 
   useEffect(() => {
-    if (isEditing) {
+    if (isEditing && !isLoaded.current) {
       const existing = notes.find(n => n.id === noteId);
       if (existing) {
         setTitle(existing.title);
         setContent(existing.content);
         setSelectedColor(existing.color);
-        setImageUri(existing.imageUri);
+        setImageUri(existing.imageUri || null);
         setSelectedLabels(existing.labels.map(l => l.id));
         setChecklist(existing.checklist);
         if (existing.fontFamily) {
           setSelectedFont(existing.fontFamily);
         }
       }
+      isLoaded.current = true;
     }
-    isLoaded.current = true;
   }, [noteId, notes, isEditing]);
 
   // Capture history state for Undo/Redo
@@ -369,7 +400,7 @@ const CreateNote: React.FC = () => {
       createdAt: isEditing ? (notes.find(n => n.id === noteId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       reminderAt: isEditing ? (notes.find(n => n.id === noteId)?.reminderAt || null) : null,
-      imageUri,
+      imageUri: imageUri || null,
       fontFamily: selectedFont,
     };
 
@@ -426,7 +457,20 @@ const CreateNote: React.FC = () => {
     setChecklist(prev => prev.filter(item => item.id !== itemId));
   };
 
-  // handlePickCoverImage now redirected to real gallery picker
+  const handleDeleteNote = () => {
+    if (!noteId) return;
+    Alert.alert('Permanently Delete', 'Are you sure you want to permanently delete this note? This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteNotePermanently(noteId);
+          navigation.goBack();
+        },
+      },
+    ]);
+  };
 
   return (
     <KeyboardAvoidingView
@@ -458,23 +502,33 @@ const CreateNote: React.FC = () => {
           >
             <Icon name="redo" size={22} color={redoStack.length === 0 ? (isDark ? '#475569' : '#CBD5E1') : (isDark ? '#F8FAFC' : '#0F172A')} />
           </TouchableOpacity>
+          {isEditing && (
+            <TouchableOpacity onPress={handleDeleteNote} className="p-1.5 mr-2">
+              <Icon name="trash-can-outline" size={22} color="#EF4444" />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={handleSave} className="bg-[#EA580C] dark:bg-[#FB923C] rounded-lg p-1.5">
             <Icon name="check" size={22} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
-        {/* Cover Photo */}
-        {imageUri && (
-          <View className="w-full h-[180px] rounded-xl overflow-hidden mb-5 relative">
-            <Image source={{ uri: imageUri }} className="w-full h-full" />
-            <TouchableOpacity className="absolute top-2.5 right-2.5 bg-black/60 rounded-full p-[5px]" onPress={() => setImageUri(null)}>
-              <Icon name="close" size={20} color="#FFFFFF" />
+      <View className="flex-1">
+      {/* Fixed Cover Photo - Stays pinned when keypad/keyboard opens */}
+      {imageUri && (
+        <View className="w-full h-[160px] px-4 pt-3 pb-1">
+          <View className="w-full h-full rounded-xl overflow-hidden relative shadow-sm">
+            <Image source={{ uri: imageUri }} className="w-full h-full" resizeMode="cover" />
+            <TouchableOpacity className="absolute top-2.5 right-2.5 bg-black/60 rounded-full p-[6px]" onPress={() => setImageUri(null)}>
+              <Icon name="close" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-        )}
+        </View>
+      )}
+      
 
+      {/* Scrollable Content Area Below Cover Photo */}
+      <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         {/* Note Title Input */}
         <TextInput
           className="text-[24px] font-poppins-bold text-slate-900 dark:text-[#F8FAFC] mb-4 p-0 tracking-tight"
@@ -539,29 +593,46 @@ const CreateNote: React.FC = () => {
           </View>
         </View>
 
-        {/* Note Body - Edit Mode or Preview Mode */}
+        {/* Note Body - Edit Mode or Full Preview Mode */}
         {previewMode ? (
           <View style={{ minHeight: 180, marginBottom: 20, paddingTop: 4 }}>
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-xs font-semibold text-orange-600 dark:text-[#FB923C] uppercase tracking-wider">
+                Full Preview Mode
+              </Text>
+            </View>
             {content ? renderRichText(content, { hideMarkers: true, isDark, selectedFont }) : (
               <Text style={{ color: isDark ? '#64748B' : '#94A3B8', fontSize: 15, fontFamily: selectedFont }}>Nothing to preview yet...</Text>
             )}
           </View>
         ) : (
-          <TextInput
-            style={{ fontSize: 15, color: isDark ? '#94A3B8' : '#334155', lineHeight: 22, minHeight: 180, padding: 0, marginBottom: 20, fontFamily: selectedFont }}
-            placeholder="What's on your mind today..."
-            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-            multiline
-            textAlignVertical="top"
-            value={content}
-            onChangeText={(text) => {
-              pushToHistory(title, text, checklist);
-              setContent(text);
-            }}
-            onSelectionChange={(event) => setSelection(event.nativeEvent.selection)}
-          >
-            {renderRichText(content, { hideMarkers: false, isDark, selectedFont })}
-          </TextInput>
+          <View className="mb-4">
+            <TextInput
+              style={{ fontSize: 15, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 22, minHeight: 150, padding: 0, marginBottom: 10, fontFamily: selectedFont }}
+              placeholder="What's on your mind today..."
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+              multiline
+              textAlignVertical="top"
+              value={content}
+              onChangeText={(text) => {
+                pushToHistory(title, text, checklist);
+                setContent(text);
+              }}
+              onSelectionChange={(event) => setSelection(event.nativeEvent.selection)}
+            />
+
+            {/* Live Formatted Result Card (Renders formatted text directly in Edit Mode) */}
+            {content.trim().length > 0 && (
+              <View className="p-3.5 rounded-xl bg-slate-100/90 dark:bg-[#121824] border border-slate-200 dark:border-[#1E293B] mt-1 mb-2">
+                <View className="flex-row items-center justify-between mb-2 pb-1 border-b border-slate-200/60 dark:border-[#1E293B]">
+                  <Text className="text-[11px] font-bold text-orange-600 dark:text-[#FB923C] uppercase tracking-wider">
+                    ✨ Formatted Preview
+                  </Text>
+                </View>
+                {renderRichText(content, { hideMarkers: true, isDark, selectedFont })}
+              </View>
+            )}
+          </View>
         )}
 
         {/* Rich Formatting Toolbar - Below content */}
@@ -578,20 +649,27 @@ const CreateNote: React.FC = () => {
           <TouchableOpacity style={cnStyles.toolBtn} onPress={() => setPreviewMode(!previewMode)}><Icon name={previewMode ? 'pencil' : 'eye'} size={18} color={previewMode ? '#FB923C' : (isDark ? '#94A3B8' : '#64748B')} /></TouchableOpacity>
         </View>
 
-        {/* Checklist Section */}
-        <View className="border-t border-slate-200 dark:border-[#1E293B] pt-[15px]">
-          <Text className="text-base font-poppins-bold text-slate-900 dark:text-[#F8FAFC] mb-3">Checklist</Text>
+        {/* Checklist Section with High-Contrast Visible Checkboxes */}
+        <View className="border-t border-slate-200 dark:border-[#1E293B] pt-[18px]">
+          <View className="flex-row items-center justify-between mb-3">
+            <Text className="text-base font-poppins-bold text-slate-900 dark:text-[#F8FAFC]">Checklist</Text>
+            {checklist.length > 0 && (
+              <Text className="text-xs font-semibold text-slate-500 dark:text-[#94A3B8]">
+                {checklist.filter(i => i.completed).length} / {checklist.length} completed
+              </Text>
+            )}
+          </View>
           
           {checklist.map((item) => (
-            <View key={item.id} className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-[#121824]">
-              <TouchableOpacity onPress={() => toggleChecklistItem(item.id)}>
+            <View key={item.id} className="flex-row items-center justify-between py-2.5 px-3 mb-2 rounded-xl bg-slate-100/70 dark:bg-[#121824] border border-slate-200/60 dark:border-[#1E293B]">
+              <TouchableOpacity onPress={() => toggleChecklistItem(item.id)} className="mr-2">
                 <Icon
-                  name={item.completed ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
-                  size={22}
-                  color={item.completed ? (isDark ? '#FB923C' : '#EA580C') : (isDark ? '#64748B' : '#94A3B8')}
+                  name={item.completed ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                  size={24}
+                  color={item.completed ? (isDark ? '#FB923C' : '#EA580C') : (isDark ? '#FB923C' : '#EA580C')}
                 />
               </TouchableOpacity>
-              <Text className={`flex-1 text-slate-700 dark:text-[#94A3B8] text-sm ml-2.5 mr-2.5 ${item.completed ? 'line-through text-slate-300 dark:text-[#475569]' : ''}`}>
+              <Text className={`flex-1 text-slate-900 dark:text-[#F8FAFC] text-sm font-medium ml-1 mr-2 ${item.completed ? 'line-through text-slate-400 dark:text-[#64748B]' : ''}`}>
                 {item.text}
               </Text>
               <TouchableOpacity onPress={() => deleteChecklistItem(item.id)}>
@@ -600,21 +678,24 @@ const CreateNote: React.FC = () => {
             </View>
           ))}
 
-          {/* Add Checklist Item Row */}
-          <View className="flex-row items-center mt-2.5">
+          {/* Add Checklist Item Row with Visible Checkbox Icon */}
+          <View className="flex-row items-center mt-2.5 px-3 py-1.5 bg-slate-100 dark:bg-[#121824] rounded-xl border border-dashed border-slate-300 dark:border-[#334155]">
+            <Icon name="checkbox-blank-outline" size={22} color={isDark ? '#FB923C' : '#EA580C'} />
             <TextInput
-              className="flex-1 h-10 text-slate-900 dark:text-[#F8FAFC] bg-slate-100 dark:bg-[#121824] rounded-lg px-3 text-sm"
+              className="flex-1 h-10 text-slate-900 dark:text-[#F8FAFC] text-sm ml-2.5"
               placeholder="Add checklist item..."
               placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               value={newChecklistItemText}
               onChangeText={setNewChecklistItemText}
+              onSubmitEditing={handleAddChecklistItem}
             />
-            <TouchableOpacity className="ml-2.5" onPress={handleAddChecklistItem}>
-              <Icon name="plus-circle" size={24} color={isDark ? '#FB923C' : '#EA580C'} />
+            <TouchableOpacity className="ml-2.5 p-1.5 bg-[#EA580C] dark:bg-[#FB923C] rounded-lg" onPress={handleAddChecklistItem}>
+              <Icon name="plus" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
+      </View>
 
       {/* Editor Bottom Bar - Capsule Design */}
       <View
@@ -648,9 +729,9 @@ const CreateNote: React.FC = () => {
         <TouchableOpacity className="px-3 py-1.5" onPress={handleInsertList}>
           <Icon name="format-list-bulleted" size={24} color={isDark ? '#94A3B8' : '#64748B'} />
         </TouchableOpacity>
-        <TouchableOpacity className="px-3 py-1.5" onPress={handleAddChecklistDirect}>
+        {/* <TouchableOpacity className="px-3 py-1.5" onPress={handleAddChecklistDirect}>
           <Icon name="checkbox-marked-outline" size={24} color={checklist.length > 0 ? '#FB923C' : (isDark ? '#94A3B8' : '#64748B')} />
-        </TouchableOpacity>
+        </TouchableOpacity> */}
         <TouchableOpacity className="px-3 py-1.5" onPress={handleAIHelp}>
           <Icon name="creation" size={24} color={isDark ? '#94A3B8' : '#64748B'} />
         </TouchableOpacity>
@@ -663,30 +744,42 @@ const CreateNote: React.FC = () => {
       {isRecording && (
         <View style={{
           position: 'absolute',
-          top: 100,
-          left: 0,
-          right: 0,
+          top: 90,
+          left: 20,
+          right: 20,
           alignItems: 'center',
           zIndex: 100,
         }}>
           <View style={{
-            flexDirection: 'row',
+            flexDirection: 'column',
             alignItems: 'center',
-            backgroundColor: '#EF4444',
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            borderRadius: 20,
+            backgroundColor: isDark ? '#1E293B' : '#0F172A',
+            paddingHorizontal: 18,
+            paddingVertical: 12,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: '#EF4444',
             shadowColor: '#EF4444',
-            shadowOffset: { width: 0, height: 2 },
+            shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.4,
-            shadowRadius: 8,
+            shadowRadius: 10,
             elevation: 10,
+            width: '100%',
           }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff', marginRight: 8 }} />
-            <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>Listening...</Text>
-            <TouchableOpacity onPress={handleVoiceRecording} style={{ marginLeft: 12 }}>
-              <Icon name="stop" size={18} color="#fff" />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#EF4444', marginRight: 8 }} />
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>Listening to your voice...</Text>
+              </View>
+              <TouchableOpacity onPress={handleVoiceRecording} style={{ backgroundColor: '#EF4444', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>Done</Text>
+              </TouchableOpacity>
+            </View>
+            {speechPartialText !== '' && (
+              <Text style={{ color: '#94A3B8', fontSize: 13, fontStyle: 'italic', marginTop: 6, textAlign: 'left', width: '100%' }}>
+                "{speechPartialText}"
+              </Text>
+            )}
           </View>
         </View>
       )}

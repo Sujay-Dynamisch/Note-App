@@ -165,12 +165,56 @@ export const NoteRepository = {
    */
   async deleteNote(id: string): Promise<void> {
     const db = await getDB();
-    await db.transaction(async tx => {
-      await tx.execute('DELETE FROM note_labels WHERE noteId = ?;', [id]);
-      await tx.execute('DELETE FROM checklist_items WHERE noteId = ?;', [id]);
-      await tx.execute('DELETE FROM reminders WHERE noteId = ?;', [id]);
-      await tx.execute('DELETE FROM notes WHERE id = ?;', [id]);
-    });
+    await db.execute('DELETE FROM note_labels WHERE noteId = ?;', [id]);
+    await db.execute('DELETE FROM checklist_items WHERE noteId = ?;', [id]);
+    await db.execute('DELETE FROM reminders WHERE noteId = ?;', [id]);
+    await db.execute('DELETE FROM notes WHERE id = ?;', [id]);
+  },
+
+  /**
+   * Delete multiple notes permanently
+   */
+  async deleteMultipleNotes(ids: string[]): Promise<void> {
+    const db = await getDB();
+    for (const id of ids) {
+      await db.execute('DELETE FROM note_labels WHERE noteId = ?;', [id]);
+      await db.execute('DELETE FROM checklist_items WHERE noteId = ?;', [id]);
+      await db.execute('DELETE FROM reminders WHERE noteId = ?;', [id]);
+      await db.execute('DELETE FROM notes WHERE id = ?;', [id]);
+    }
+  },
+
+  /**
+   * Restore multiple notes from trash
+   */
+  async restoreMultipleNotes(ids: string[]): Promise<void> {
+    const db = await getDB();
+    for (const id of ids) {
+      await db.execute('UPDATE notes SET trash = 0, updatedAt = ? WHERE id = ?;', [new Date().toISOString(), id]);
+    }
+  },
+
+  /**
+   * Empty all notes currently in trash
+   */
+  async emptyTrash(): Promise<void> {
+    const db = await getDB();
+    await db.execute('DELETE FROM note_labels WHERE noteId IN (SELECT id FROM notes WHERE trash = 1);');
+    await db.execute('DELETE FROM checklist_items WHERE noteId IN (SELECT id FROM notes WHERE trash = 1);');
+    await db.execute('DELETE FROM reminders WHERE noteId IN (SELECT id FROM notes WHERE trash = 1);');
+    await db.execute('DELETE FROM notes WHERE trash = 1;');
+  },
+
+  /**
+   * Permanently purge notes that have been in trash for more than `days` days (default: 30)
+   */
+  async purgeOldTrashedNotes(days: number = 30): Promise<void> {
+    const db = await getDB();
+    const cutoffDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    await db.execute('DELETE FROM note_labels WHERE noteId IN (SELECT id FROM notes WHERE trash = 1 AND updatedAt < ?);', [cutoffDate]);
+    await db.execute('DELETE FROM checklist_items WHERE noteId IN (SELECT id FROM notes WHERE trash = 1 AND updatedAt < ?);', [cutoffDate]);
+    await db.execute('DELETE FROM reminders WHERE noteId IN (SELECT id FROM notes WHERE trash = 1 AND updatedAt < ?);', [cutoffDate]);
+    await db.execute('DELETE FROM notes WHERE trash = 1 AND updatedAt < ?;', [cutoffDate]);
   },
 
   /**

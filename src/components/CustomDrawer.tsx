@@ -154,19 +154,19 @@ export const CustomDrawer: React.FC<DrawerContentComponentProps> = ({ state, nav
         />
 
         {/* Storage Section */}
-        <Text className="text-[10px] font-poppins-semibold tracking-[1.5px] text-slate-400 dark:text-slate-500 mb-2 pl-3 mt-4 uppercase">Storage</Text>
+        {/* <Text className="text-[10px] font-poppins-semibold tracking-[1.5px] text-slate-400 dark:text-slate-500 mb-2 pl-3 mt-4 uppercase">Storage</Text>
         <DrawerItem
           label="Archive"
           iconName="archive-outline"
           focused={activeTabName === 'HomeTab' && filter === 'archived'}
           onPress={() => handleNavigation('NotesTab', 'HomeTab', { filter: 'archived' })}
-        />
+        />r
         <DrawerItem
           label="Trash"
           iconName="delete-outline"
           focused={activeTabName === 'HomeTab' && filter === 'trash'}
           onPress={() => handleNavigation('NotesTab', 'HomeTab', { filter: 'trash' })}
-        />
+        /> */}
       </View>
 
       {/* Footer */}

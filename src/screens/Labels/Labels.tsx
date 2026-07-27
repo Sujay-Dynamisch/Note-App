@@ -7,9 +7,10 @@ import {
   TextInput,
   Alert,
   StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { useLabelStore } from '../../store/useLabelStore';
 import { useNoteStore } from '../../store/useNoteStore';
@@ -29,6 +30,21 @@ const Labels: React.FC = () => {
 
   const [newLabelText, setNewLabelText] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadLabels();
+      loadNotes();
+    }, [loadLabels, loadNotes])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadLabels(), loadNotes()]);
+    setRefreshing(false);
+  };
 
   useEffect(() => {
     loadLabels();
@@ -95,7 +111,17 @@ const Labels: React.FC = () => {
           </View>
         )}
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#EA580C']}
+              tintColor={isDark ? '#FB923C' : '#EA580C'}
+            />
+          }
+        >
           {labels.length === 0 ? (
             <View style={styles.emptyContainer}>
               <LottieView
